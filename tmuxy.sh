@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# tmuxy — friendly workspaces for the accompanying tmux.conf.
+# TmuxY helper — ready-made workspaces for tmux.
 set -euo pipefail
 
-PROG=${0##*/}
+PROG=tmuxy
 
-die() {
-  printf '%s: %s\n' "$PROG" "$*" >&2; exit 1
-}
+die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 need_tmux() { have tmux || die 'tmux is not installed or not on PATH'; }
 in_tmux() { [[ -n ${TMUX:-} ]]; }
@@ -20,59 +18,107 @@ attach_session() {
 }
 
 usage() {
-  cat <<'EOF'
-TmuxY — friendly tmux workspaces
-
-Inside tmux, press Ctrl+Space for the categorized visual menu. With the
-Ctrl-a prefix, s/w/p/y/t open Sessions, Windows, Panes, Copy and Tools.
-You do not need to memorize these commands; run `tmuxy` to see them.
+  cat <<'HELP'
+TmuxY — tmux made easy
 
 Workspaces:
-  tmuxy dev [name] [directory]   Editor + run + shell workspace
-  tmuxy dev [directory]          Name it after the directory
-  tmuxy ssh host1 host2 ...      One SSH pane per host
-  tmuxy ssh-tmux host1 host2 ... SSH and attach/create remote tmux "main"
-  tmuxy monitor 'cmd1' 'cmd2'    One tiled pane per command
-  tmuxy logs file1 file2 ...     Follow logs in tiled panes
+  tmuxy dev [directory]           Editor + run + shell windows
+  tmuxy dev <name> [directory]    Same, with your own session name
+  tmuxy ssh host1 host2 ...       One SSH pane per host
+  tmuxy ssh-tmux host1 ...        SSH, then attach/create remote tmux "main"
+  tmuxy monitor 'cmd1' 'cmd2'     One tiled pane per command
+  tmuxy logs file1 file2 ...      Follow log files in tiled panes
 
 Control:
-  tmuxy broadcast on|off         Type into every pane in this window
-  tmuxy save                     Save tmux workspace (needs TPM/resurrect)
-  tmuxy restore                  Restore tmux workspace
-  tmuxy keys                     Show all active custom tmux key bindings
-  tmuxy doctor                   Check tmux and optional integrations
-  tmuxy help                     Show this help
+  tmuxy broadcast on|off          Type into every pane in this window
+  tmuxy save | restore            Needs TPM + tmux-resurrect
+  tmuxy keys                      Cheat sheet
+  tmuxy doctor                    Check the installation
+  tmuxy help                      This help
 
-Examples:
-  tmuxy dev ~/src/api
-  tmuxy ssh web1 web2 db1
-  tmuxy ssh-tmux ubuntu@10.0.0.12 ec2-user@10.0.0.20
-  tmuxy monitor 'htop' 'docker stats' 'kubectl get pods -w'
-  tmuxy logs /var/log/syslog /var/log/nginx/error.log
+Broadcast is OFF by default. Turn it on only when every pane should
+receive the same keystrokes.
+HELP
+}
 
-Safety: broadcast is OFF by default. Turn it on only when every pane should
-receive the same keystrokes. ssh-tmux requires tmux to be installed remotely.
-EOF
+cheatsheet() {
+  local P='' C='' L='' A='' V='' D='' B='' N=''
+  if [[ -t 1 || ${1:-} == --pager ]] && [[ -z ${NO_COLOR:-} ]]; then
+    P=$'\e[1;38;2;255;46;136m' C=$'\e[1;38;2;0;229;255m' L=$'\e[1;38;2;182;255;59m'
+    A=$'\e[1;38;2;255;176;0m' V=$'\e[1;38;2;199;125;255m' D=$'\e[38;2;122;122;153m'
+    B=$'\e[1m' N=$'\e[0m'
+  fi
+  head_() { printf '\n  %s%s%s\n' "$1" "$2" "$N"; }
+  row() { printf '    %s%-18s%s %s\n' "$B" "$1" "$N" "$2"; }
+
+  printf '\n  %sTmuxY cheat sheet%s   %sarrows scroll, q closes%s\n' "$P" "$N" "$D" "$N"
+  head_ "$P" 'START HERE'
+  row 'Ctrl+Space' 'Main menu'
+  row 'Ctrl-a  Space' 'Quick actions'
+  row 'Ctrl-a  ?' 'This cheat sheet'
+  head_ "$C" 'MENUS'
+  row 'Ctrl-a  s' 'Sessions'
+  row 'Ctrl-a  w' 'Windows'
+  row 'Ctrl-a  p' 'Panes'
+  row 'Ctrl-a  a' 'Arrange: resize, swap, layouts'
+  row 'Ctrl-a  y' 'Copy and paste'
+  row 'Ctrl-a  t' 'Tools: save, restore, log, reload'
+  head_ "$L" 'COPY MODE'
+  row 'h j k l / arrows' 'Move'
+  row 'w b e' 'Move by word'
+  row 'g / G' 'Top / bottom'
+  row 'Ctrl-u / Ctrl-d' 'Half page up / down'
+  row '/ and ?' 'Search down / up'
+  row 'n / N' 'Next / previous match'
+  row 'v or Space' 'Start selection'
+  row 'Ctrl-v' 'Block selection'
+  row 'y or Enter' 'Copy and exit'
+  row 'q or Escape' 'Exit'
+  head_ "$A" 'MOUSE AND SPECIAL KEYS'
+  row 'Click' 'Select pane or window'
+  row 'Drag border' 'Resize pane'
+  row 'Drag text' 'Copy'
+  row 'Wheel' 'Scroll'
+  row 'F12' 'Pause / resume keys (nested tmux)'
+  row 'Ctrl-a  Ctrl-a' 'Send a real Ctrl-a'
+  head_ "$V" 'SHELL'
+  row 'tmuxy dev' 'Project workspace'
+  row 'tmuxy ssh' 'One pane per host'
+  row 'tmuxy monitor' 'One pane per command'
+  row 'tmuxy logs' 'Follow log files'
+  row 'tmuxy help' 'All commands'
+  printf '\n'
+}
+
+cmd_keys() {
+  if [[ ${1:-} == --pager ]] && have less; then
+    cheatsheet --pager | less -R
+  else
+    cheatsheet "$@"
+    if [[ ${1:-} == --pager ]]; then read -rsn1 -p 'Press any key to close'; fi
+  fi
 }
 
 cmd_dev() {
   need_tmux
-  local name dir editor
-  if (($# == 0)); then
-    dir=$PWD
-    name=${PWD##*/}
-  elif (($# == 1)) && [[ -d $1 ]]; then
-    dir=$(cd "$1" && pwd)
-    name=${dir##*/}
-  else
-    name=${1:-${PWD##*/}}
-    dir=${2:-$PWD}
+  local name='' dir=$PWD editor pane run
+  if (($# > 2)); then
+    die "usage: $PROG dev [name] [directory]"
+  elif (($# == 2)); then
+    name=$1 dir=$2
+  elif (($# == 1)); then
+    if [[ -d $1 ]]; then
+      dir=$1
+    else
+      [[ $1 != */* ]] || die "directory does not exist: $1"
+      name=$1
+    fi
   fi
   [[ -d $dir ]] || die "directory does not exist: $dir"
   dir=$(cd "$dir" && pwd)
-  [[ -n $name ]] || name=root
-  name=${name//[:.]/-}
-  name=${name// /-}
+  [[ -n $name ]] || name=${dir##*/}
+  name=${name:-root}
+  name=${name//[:. ]/-}
 
   if tmux has-session -t "=$name" 2>/dev/null; then
     attach_session "$name"
@@ -80,83 +126,63 @@ cmd_dev() {
   fi
 
   editor=${EDITOR:-vi}
-  tmux new-session -d -s "$name" -c "$dir" -n editor
-  tmux send-keys -t "$name:editor" "$editor ." C-m
+  pane=$(tmux new-session -d -x 200 -y 50 -P -F '#{pane_id}' -s "$name" -c "$dir" -n editor)
+  tmux send-keys -t "$pane" -l "$editor ."
+  tmux send-keys -t "$pane" Enter
 
-  tmux new-window -t "$name:" -n run -c "$dir"
-  tmux split-window -t "$name:run" -v -p 35 -c "$dir"
-
-  tmux new-window -t "$name:" -n shell -c "$dir"
-  tmux select-window -t "$name:editor"
+  run=$(tmux new-window -d -P -F '#{pane_id}' -t "=$name:" -n run -c "$dir")
+  tmux split-window -d -t "$run" -v -l 35% -c "$dir"
+  tmux new-window -d -t "=$name:" -n shell -c "$dir"
   attach_session "$name"
 }
 
-ssh_grid() {
+# grid <window-name> <command>...  : one tiled pane per command
+grid() {
   need_tmux
-  local mode=$1
+  local title=$1 pane first cmd session=''
   shift
-  (($#)) || die "usage: $PROG ssh host1 [host2 ...]"
-
-  local name='' target host cmd
   if in_tmux; then
-    tmux new-window -n ssh-grid
-    target=$(tmux display-message -p '#{session_name}:#{window_index}')
+    first=$(tmux new-window -P -F '#{pane_id}' -n "$title" -c "$PWD")
   else
-    name="ssh-$(date +%H%M%S)"
-    tmux new-session -d -s "$name" -n ssh-grid
-    target="$name:ssh-grid"
+    session="$title-$(date +%H%M%S)-$$"
+    first=$(tmux new-session -d -x 200 -y 50 -P -F '#{pane_id}' -s "$session" -n "$title" -c "$PWD")
   fi
 
-  tmux setw -t "$target" remain-on-exit on
-  local first=1
-  for host in "$@"; do
-    if ((first)); then
-      first=0
-    else
-      tmux split-window -t "$target"
-      tmux select-layout -t "$target" tiled
+  pane=$first
+  for cmd in "$@"; do
+    if [[ -z $pane ]]; then
+      pane=$(tmux split-window -P -F '#{pane_id}' -t "$first" -c "$PWD") ||
+        die 'no room for more panes; use fewer items or a bigger terminal'
+      tmux select-layout -t "$first" tiled >/dev/null
     fi
+    tmux send-keys -t "$pane" -l "$cmd"
+    tmux send-keys -t "$pane" Enter
+    pane=''
+  done
 
+  tmux set-window-option -t "$first" synchronize-panes off
+  if [[ -n $session ]]; then tmux attach-session -t "=$session"; fi
+}
+
+cmd_ssh() {
+  local mode=$1 host cmd
+  local cmds=()
+  shift
+  (($#)) || die "usage: $PROG ssh|ssh-tmux host1 [host2 ...]"
+  for host in "$@"; do
     if [[ $mode == remote ]]; then
-      printf -v cmd 'ssh -t -- %q %s' "$host" "'tmux new-session -A -s main'"
+      printf -v cmd "ssh -t -- %q 'tmux new-session -A -s main'" "$host"
     else
       printf -v cmd 'ssh -- %q' "$host"
     fi
-    tmux send-keys -t "$target" "$cmd" C-m
+    cmds+=("$cmd")
   done
-
-  tmux select-layout -t "$target" tiled
-  tmux setw -t "$target" synchronize-panes off
-  if ! in_tmux; then tmux attach-session -t "$name"; fi
+  grid ssh "${cmds[@]}"
 }
 
 cmd_monitor() {
-  need_tmux
   (($#)) || die "usage: $PROG monitor 'command 1' ['command 2' ...]"
-  local name='' target cmd
-  if in_tmux; then
-    tmux new-window -n monitor
-    target=$(tmux display-message -p '#{session_name}:#{window_index}')
-  else
-    name="monitor-$(date +%H%M%S)"
-    tmux new-session -d -s "$name" -n monitor
-    target="$name:monitor"
-  fi
-
-  tmux setw -t "$target" remain-on-exit on
-  local first=1
-  for cmd in "$@"; do
-    if ((first)); then
-      first=0
-    else
-      tmux split-window -t "$target"
-      tmux select-layout -t "$target" tiled
-    fi
-    tmux send-keys -t "$target" "$cmd" C-m
-  done
-
-  tmux select-layout -t "$target" tiled
-  if ! in_tmux; then tmux attach-session -t "$name"; fi
+  grid monitor "$@"
 }
 
 cmd_logs() {
@@ -164,76 +190,69 @@ cmd_logs() {
   local file cmd
   local cmds=()
   for file in "$@"; do
-    # %q keeps paths containing spaces or shell characters safe.
     printf -v cmd 'tail -F -- %q' "$file"
     cmds+=("$cmd")
   done
-  cmd_monitor "${cmds[@]}"
+  grid logs "${cmds[@]}"
 }
 
 cmd_broadcast() {
   need_tmux
   in_tmux || die 'broadcast must be run inside tmux'
   case ${1:-} in
-  on | off)
-    tmux setw synchronize-panes "$1"
-    tmux display-message "Pane broadcast $1"
-    ;;
-  *)
-    die "usage: $PROG broadcast on|off"
-    ;;
+    on | off)
+      tmux set-window-option synchronize-panes "$1"
+      tmux display-message "Pane broadcast $1"
+      ;;
+    *) die "usage: $PROG broadcast on|off" ;;
   esac
 }
 
-cmd_save() {
+cmd_resurrect() {
   need_tmux
-  local script="$HOME/.tmux/plugins/tmux-resurrect/scripts/save.sh"
-  [[ -f $script ]] || die 'save needs TPM + tmux-resurrect; see the tmux.conf header'
-  bash "$script"
-}
-
-cmd_restore() {
-  need_tmux
-  local script="$HOME/.tmux/plugins/tmux-resurrect/scripts/restore.sh"
-  [[ -f $script ]] || die 'restore needs TPM + tmux-resurrect; see the tmux.conf header'
-  bash "$script"
+  in_tmux || die "$1 must be run inside tmux"
+  local script="$HOME/.tmux/plugins/tmux-resurrect/scripts/$1.sh"
+  [[ -f $script ]] || die "$1 needs TPM + tmux-resurrect (see README)"
+  tmux run-shell "$(printf '%q' "$script")"
 }
 
 cmd_doctor() {
-  printf 'tmux:           '
+  check() {
+    if [[ -f $2 ]]; then printf '%-16s %s\n' "$1" 'installed'
+    else printf '%-16s %s\n' "$1" "${3:-not installed (optional)}"; fi
+  }
+  printf '%-16s ' 'tmux'
   if have tmux; then tmux -V; else echo 'NOT FOUND'; fi
-  printf 'tmux.conf:      '
-  if [[ -f $HOME/.tmux.conf ]]; then echo "$HOME/.tmux.conf"; else echo 'not installed'; fi
-  printf 'TPM:            '
-  if [[ -f $HOME/.tmux/plugins/tpm/tpm ]]; then echo 'installed'; else echo 'not installed (optional)'; fi
-  printf 'tmux-resurrect: '
-  if [[ -f $HOME/.tmux/plugins/tmux-resurrect/scripts/save.sh ]]; then echo 'installed'; else echo 'not installed (optional)'; fi
-  printf 'tmux-fzf:       '
-  if [[ -f $HOME/.tmux/plugins/tmux-fzf/main.sh ]]; then echo 'installed'; else echo 'not installed (optional)'; fi
-  printf 'fzf:            '
+  check 'config' "$HOME/.tmux.conf" 'not installed'
+  if [[ -f $HOME/.tmux.conf ]] && ! grep -q '^# TmuxY' "$HOME/.tmux.conf"; then
+    echo '                 warning: ~/.tmux.conf is not the TmuxY config'
+  fi
+  check 'TPM' "$HOME/.tmux/plugins/tpm/tpm"
+  check 'tmux-resurrect' "$HOME/.tmux/plugins/tmux-resurrect/scripts/save.sh"
+  check 'tmux-continuum' "$HOME/.tmux/plugins/tmux-continuum/continuum.tmux"
+  check 'tmux-cpu' "$HOME/.tmux/plugins/tmux-cpu/cpu.tmux"
+  check 'tmux-fzf' "$HOME/.tmux/plugins/tmux-fzf/main.sh"
+  printf '%-16s ' 'fzf'
   if have fzf; then command -v fzf; else echo 'not installed (needed by tmux-fzf)'; fi
-  printf 'clipboard:      '
-  local found=''
-  local tool
+  local tool found=''
   for tool in pbcopy wl-copy xclip xsel; do
-    if have "$tool"; then found="$found $tool"; fi
+    if have "$tool"; then found+="$tool "; fi
   done
-  if [[ -n $found ]]; then echo "${found# }"; else echo 'no native tool; OSC 52 may still work'; fi
-  printf 'helper:         %s\n' "$0"
+  printf '%-16s %s\n' 'clipboard' "${found:-no native tool; OSC 52 may still work}"
 }
 
 command=${1:-help}
+if (($#)); then shift; fi
 case $command in
-  dev) shift; cmd_dev "$@" ;;
-  ssh) shift; ssh_grid plain "$@" ;;
-  ssh-tmux) shift; ssh_grid remote "$@" ;;
-  monitor) shift; cmd_monitor "$@" ;;
-  logs) shift; cmd_logs "$@" ;;
-  broadcast) shift; cmd_broadcast "$@" ;;
-  save) cmd_save ;;
-  restore) cmd_restore ;;
-  keys) need_tmux; tmux list-keys ;;
+  dev) cmd_dev "$@" ;;
+  ssh) cmd_ssh plain "$@" ;;
+  ssh-tmux) cmd_ssh remote "$@" ;;
+  monitor) cmd_monitor "$@" ;;
+  logs) cmd_logs "$@" ;;
+  broadcast) cmd_broadcast "$@" ;;
+  save | restore) cmd_resurrect "$command" ;;
+  keys) cmd_keys "$@" ;;
   doctor) cmd_doctor ;;
-  help|-h|--help) usage ;;
+  help | -h | --help) usage ;;
   *) die "unknown command: $command (run '$PROG help')" ;;
 esac
