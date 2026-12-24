@@ -8,7 +8,7 @@ tmux's default key bindings are removed, so only the TmuxY keys are active (opti
 
 ![TmuxY main menu](assets/main-menu.png)
 
-![TmuxY sessions menu](asstes/sessions-menu.png)
+![TmuxY sessions menu](assets/sessions-menu.png)
 
 ## Contents
 
