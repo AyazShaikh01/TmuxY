@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# tmux-easy — friendly workspaces for the accompanying tmux.conf.
+# tmuxy — friendly workspaces for the accompanying tmux.conf.
 set -euo pipefail
 
 PROG=${0##*/}
 
-die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+die() {
+  printf '%s: %s\n' "$PROG" "$*" >&2; exit 1
+}
 have() { command -v "$1" >/dev/null 2>&1; }
 need_tmux() { have tmux || die 'tmux is not installed or not on PATH'; }
 in_tmux() { [[ -n ${TMUX:-} ]]; }
@@ -19,34 +21,34 @@ attach_session() {
 
 usage() {
   cat <<'EOF'
-tmux-easy — friendly tmux workspaces
+TmuxY — friendly tmux workspaces
 
 Inside tmux, press Ctrl+Space for the categorized visual menu. With the
 Ctrl-a prefix, s/w/p/y/t open Sessions, Windows, Panes, Copy and Tools.
-You do not need to memorize these commands; run `tmux-easy` to see them.
+You do not need to memorize these commands; run `tmuxy` to see them.
 
 Workspaces:
-  tmux-easy dev [name] [directory]   Editor + run + shell workspace
-  tmux-easy dev [directory]          Name it after the directory
-  tmux-easy ssh host1 host2 ...      One SSH pane per host
-  tmux-easy ssh-tmux host1 host2 ... SSH and attach/create remote tmux "main"
-  tmux-easy monitor 'cmd1' 'cmd2'    One tiled pane per command
-  tmux-easy logs file1 file2 ...     Follow logs in tiled panes
+  tmuxy dev [name] [directory]   Editor + run + shell workspace
+  tmuxy dev [directory]          Name it after the directory
+  tmuxy ssh host1 host2 ...      One SSH pane per host
+ tmuxy ssh-tmux host1 host2 ... SSH and attach/create remote tmux "main"
+  tmuxy monitor 'cmd1' 'cmd2'    One tiled pane per command
+  tmuxy logs file1 file2 ...     Follow logs in tiled panes
 
 Control:
-  tmux-easy broadcast on|off         Type into every pane in this window
-  tmux-easy save                     Save tmux workspace (needs TPM/resurrect)
-  tmux-easy restore                  Restore tmux workspace
-  tmux-easy keys                     Show all active custom tmux key bindings
-  tmux-easy doctor                   Check tmux and optional integrations
-  tmux-easy help                     Show this help
+  tmuxy broadcast on|off         Type into every pane in this window
+  tmuxy save                     Save tmux workspace (needs TPM/resurrect)
+  tmuxy restore                  Restore tmux workspace
+  tmuxy keys                     Show all active custom tmux key bindings
+  tmuxy doctor                   Check tmux and optional integrations
+  tmuxy help                     Show this help
 
 Examples:
-  tmux-easy dev ~/src/api
-  tmux-easy ssh web1 web2 db1
-  tmux-easy ssh-tmux ubuntu@10.0.0.12 ec2-user@10.0.0.20
-  tmux-easy monitor 'htop' 'docker stats' 'kubectl get pods -w'
-  tmux-easy logs /var/log/syslog /var/log/nginx/error.log
+  tmuxy dev ~/src/api
+  tmuxy ssh web1 web2 db1
+  tmuxy ssh-tmux ubuntu@10.0.0.12 ec2-user@10.0.0.20
+  tmuxy monitor 'htop' 'docker stats' 'kubectl get pods -w'
+  tmuxy logs /var/log/syslog /var/log/nginx/error.log
 
 Safety: broadcast is OFF by default. Turn it on only when every pane should
 receive the same keystrokes. ssh-tmux requires tmux to be installed remotely.
@@ -173,13 +175,13 @@ cmd_broadcast() {
   need_tmux
   in_tmux || die 'broadcast must be run inside tmux'
   case ${1:-} in
-    on|off)
-      tmux setw synchronize-panes "$1"
-      tmux display-message "Pane broadcast $1"
-      ;;
-    *)
-      die "usage: $PROG broadcast on|off"
-      ;;
+  on | off)
+    tmux setw synchronize-panes "$1"
+    tmux display-message "Pane broadcast $1"
+    ;;
+  *)
+    die "usage: $PROG broadcast on|off"
+    ;;
   esac
 }
 
@@ -222,16 +224,17 @@ cmd_doctor() {
 
 command=${1:-help}
 case $command in
-  dev) shift; cmd_dev "$@" ;;
-  ssh) shift; ssh_grid plain "$@" ;;
-  ssh-tmux) shift; ssh_grid remote "$@" ;;
-  monitor) shift; cmd_monitor "$@" ;;
-  logs) shift; cmd_logs "$@" ;;
-  broadcast) shift; cmd_broadcast "$@" ;;
+  dev) shift  cmd_dev "$@" ;;
+  ssh) shift  ssh_grid plain "$@" ;;
+  ssh-tmux)  shift ssh_grid remote "$@" ;;
+  monitor) shift cmd_monitor "$@" ;;
+  logs) shift cmd_logs "$@" ;;
+  broadcast) shift  cmd_broadcast "$@" ;;
   save) cmd_save ;;
   restore) cmd_restore ;;
-  keys) need_tmux; tmux list-keys ;;
+  keys) need_tmux tmux list-keys ;;
   doctor) cmd_doctor ;;
-  help|-h|--help) usage ;;
+  help | -h | --help) usage ;;
   *) die "unknown command: $command (run '$PROG help')" ;;
 esac
+
