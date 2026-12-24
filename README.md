@@ -119,6 +119,7 @@ To make `tmuxy` available whenever you open a new Bash terminal, add that settin
 
 ```bash
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+sudo ln -s "$HOME/.local/bin/tmuxy.sh" /usr/local/bin/tmuxy
 source ~/.bashrc
 ```
 
