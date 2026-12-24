@@ -31,7 +31,7 @@ Workspaces:
   tmuxy dev [name] [directory]   Editor + run + shell workspace
   tmuxy dev [directory]          Name it after the directory
   tmuxy ssh host1 host2 ...      One SSH pane per host
- tmuxy ssh-tmux host1 host2 ... SSH and attach/create remote tmux "main"
+  tmuxy ssh-tmux host1 host2 ... SSH and attach/create remote tmux "main"
   tmuxy monitor 'cmd1' 'cmd2'    One tiled pane per command
   tmuxy logs file1 file2 ...     Follow logs in tiled panes
 
@@ -224,17 +224,16 @@ cmd_doctor() {
 
 command=${1:-help}
 case $command in
-  dev) shift  cmd_dev "$@" ;;
-  ssh) shift  ssh_grid plain "$@" ;;
-  ssh-tmux)  shift ssh_grid remote "$@" ;;
-  monitor) shift cmd_monitor "$@" ;;
-  logs) shift cmd_logs "$@" ;;
-  broadcast) shift  cmd_broadcast "$@" ;;
+  dev) shift; cmd_dev "$@" ;;
+  ssh) shift; ssh_grid plain "$@" ;;
+  ssh-tmux) shift; ssh_grid remote "$@" ;;
+  monitor) shift; cmd_monitor "$@" ;;
+  logs) shift; cmd_logs "$@" ;;
+  broadcast) shift; cmd_broadcast "$@" ;;
   save) cmd_save ;;
   restore) cmd_restore ;;
-  keys) need_tmux tmux list-keys ;;
+  keys) need_tmux; tmux list-keys ;;
   doctor) cmd_doctor ;;
-  help | -h | --help) usage ;;
+  help|-h|--help) usage ;;
   *) die "unknown command: $command (run '$PROG help')" ;;
 esac
-
